@@ -21,7 +21,8 @@
     "sqlite",
     "vue"
   ],
-  "author": "",
+  "author": "HypnoStation Contributors <noreply@hypnostation.local>",
+  "homepage": "https://github.com/CWeedSolutions/HypnoStation",
   "license": "ISC",
   "dependencies": {
     "better-sqlite3": "^13.2.0"
@@ -118,7 +119,8 @@
           ]
         }
       ],
-      "category": "AudioVideo"
+      "category": "AudioVideo",
+      "maintainer": "HypnoStation Contributors <noreply@hypnostation.local>"
     }
   }
 }

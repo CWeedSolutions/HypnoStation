@@ -23,7 +23,7 @@ jobs:
             artifact_path: |
               dist/*.exe
               dist/*.blockmap
-          - os: macos-14
+          - os: macos-15
             build_cmd: npm run build:mac -- --publish never
             artifact_name: hypnostation-macos
             artifact_path: |
@@ -41,16 +41,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run test suite
         run: npm test
@@ -61,7 +61,7 @@ jobs:
         run: ${{ matrix.build_cmd }}
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.artifact_path }}

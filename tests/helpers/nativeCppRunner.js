@@ -22,6 +22,18 @@ export function findCppCompiler() {
     if (process.env.GXX_BIN) candidates.push(process.env.GXX_BIN);
     if (process.env.CXX) candidates.push(process.env.CXX);
 
+    if (process.platform === 'win32') {
+        const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
+        candidates.push(
+            'C:\\msys64\\ucrt64\\bin\\g++.exe',
+            'C:\\msys64\\mingw64\\bin\\g++.exe',
+            'C:\\ProgramData\\mingw64\\mingw64\\bin\\g++.exe',
+            'C:\\mingw64\\bin\\g++.exe',
+            'C:\\msys64\\clang64\\bin\\clang++.exe',
+            path.join(programFiles, 'LLVM', 'bin', 'clang++.exe')
+        );
+    }
+
     candidates.push('g++', 'clang++', 'c++');
 
     if (process.platform === 'darwin') {
@@ -30,15 +42,6 @@ export function findCppCompiler() {
             '/opt/homebrew/bin/clang++',
             '/usr/local/bin/g++',
             '/usr/local/bin/clang++'
-        );
-    } else if (process.platform === 'win32') {
-        const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
-        candidates.push(
-            'C:\\msys64\\ucrt64\\bin\\g++.exe',
-            'C:\\msys64\\mingw64\\bin\\g++.exe',
-            'C:\\msys64\\clang64\\bin\\clang++.exe',
-            'C:\\mingw64\\bin\\g++.exe',
-            path.join(programFiles, 'LLVM', 'bin', 'clang++.exe')
         );
     }
 
