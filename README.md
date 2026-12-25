@@ -2,6 +2,13 @@
 
 Standalone cross-platform desktop video collage, media library, and audiovisual entrainment engine built with Electron, SQLite (`better-sqlite3`), and optional hardware bridge integrations.
 
+## Special Thank You To These Projects
+Without these projects, mine would not have been possible.
+
+- https://github.com/dungeonlab-open
+- https://github.com/diglet48/FOC-Stim
+- https://github.com/Amethyst-Sysadmin/Howl
+
 ## Features
 
 - Multi-pane video and image collage engine with smart looping, playlists, tagging, and local SQLite persistence (`hypnostation.db`).
