@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#1b1433"/>
+      <stop offset="65%" stop-color="#0d0a1a"/>
+      <stop offset="100%" stop-color="#07050f"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38e8ff"/>
+      <stop offset="50%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#f43f8e"/>
+    </linearGradient>
+    <linearGradient id="accentSoft" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="none" stroke="url(#accent)" stroke-width="14" stroke-opacity="0.45"/>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="512" cy="512" r="330" stroke="url(#accent)" stroke-width="18" stroke-opacity="0.28"/>
+    <circle cx="512" cy="512" r="272" stroke="url(#accentSoft)" stroke-width="20" stroke-dasharray="140 52" stroke-opacity="0.65"/>
+    <circle cx="512" cy="512" r="212" stroke="url(#accent)" stroke-width="22" stroke-dasharray="110 42" stroke-opacity="0.85" transform="rotate(36 512 512)"/>
+    <circle cx="512" cy="512" r="154" stroke="url(#accentSoft)" stroke-width="22" stroke-dasharray="84 34" transform="rotate(-24 512 512)"/>
+    <circle cx="512" cy="512" r="98" stroke="url(#accent)" stroke-width="20" stroke-dasharray="58 26" transform="rotate(52 512 512)"/>
+  </g>
+  <circle cx="512" cy="512" r="46" fill="url(#accent)"/>
+  <circle cx="512" cy="512" r="18" fill="#0d0a1a"/>
+</svg>

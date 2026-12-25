@@ -1,0 +1,429 @@
+HypnoStation Synthesis Modes & Ideal FOC-Stim V4 Output Specification — Version 2 (Research-Based)
+Status: implemented as "Engine 2" (2026-11-09; selectable, default on). Engine 1 still follows the v1 specification. Section 11 records how each rule was implemented and where the implementation deviates.
+Date: 2026-11-09
+
+
+1. Purpose
+This document redefines the ideal output of the FOC-Stim V4 from the published evidence on how transcutaneous electrical stimulation activates nerves and how the resulting sensation is perceived. It keeps the v1 structure (twelve synthesis modes, five spatial modes, modulators, climax arc, safety invariants) but changes the waveform rules underneath them. Section 2 lists the findings, Section 3 turns them into universal waveform rules, Sections 4–6 apply the rules to the modes, modulators and calibration, Section 7 restates the safety invariants, Section 8 lists what the current firmware would need, and Section 9 lists v1 claims that the research did not support.
+
+Evidence grades used throughout:
+   [A] controlled human study
+   [B] animal study or computational model
+   [C] measurements or reports from the e-stim community (restim / FOC-Stim wiki, one author, small n)
+   [D] inference from the above; not directly tested
+Almost nothing here has been tested for sexual sensation specifically. The human data come from physiotherapy, prosthetic feedback and urology. Treat every number as a starting point for testing on the device, not as a guarantee.
+
+
+2. Findings
+2.1 Intensity is set by charge per phase, corrected for pulse width — not by current
+   * For short pulses the quantity that predicts sensation is the strength-duration-corrected charge Q0 = Q / (1 + pw/tau), where Q is the charge of one half-cycle, pw its width and tau the chronaxie. Measured on skin: tau ~ 355 us; detection ~0.5 uC, medium sensation ~2 uC, orgasm 3–4 uC, pain tolerance 4–7 uC. [C]
+   * For a sine carrier of frequency f and peak current I: Q = I / (2*pi*f), pw = 1 / (2f). So the current needed for a given Q0 is I = Q0 * 2*pi*f * (1 + 1/(2*f*tau)). Worked values for Q0 = 2 uC: 540 Hz 24.5 mA, 700 Hz 26.5 mA, 1000 Hz 30.3 mA, 1350 Hz 34.7 mA. [D, from the C data]
+   * Consequence: the same milliamps feel about 40% weaker at 1350 Hz than at 540 Hz. v1 gives its high-carrier voices the smallest current shares, so they are the least perceptible twice over.
+   * Consequence: 3–4 uC at 700 Hz is roughly 40–55 mA. The 200 mA hardware maximum is about 15 uC at 700 Hz, several times the reported pain-tolerance range. A calibrated maximum near 100 mA covers the useful range.
+
+2.2 Perceived strength grows faster than current
+   * Perceived magnitude follows a power law M = a * I^b with b about 1.5 (leg) to 2.5 (finger). [C, consistent with A-grade electrotactile literature]
+   * Consequence: splitting a level across simultaneous voices loses sensation. Three voices at one third each give about one third of the summed magnitude at b = 2. This is the measured reason the multi-voice design felt thin, and the reason a voice at 6–12% of the level is effectively silent (it is below the ~25% of medium level needed for detection).
+
+2.3 Smooth versus stuttery is set by the silent gap between bursts
+   * Below 30–35 bursts/s each burst is felt separately (tapping). 35–55 /s is flutter. From about 55–65 /s the bursts fuse into a smooth sensation. The controlling variable appears to be the silent gap, not the rate: activity within a 10–25 ms window is merged. [C; the tap-to-vibration transition with rate is A-grade in electrotactile studies]
+   * Quality stops changing much above ~50 /s. [A]
+   * One comparison at matched loudness found 40 /s gentler and more arousing than 80 /s, which was smoother but harsher. [C, single report]
+   * Consequence: the Coyote's steady buzz and the FOC-Stim's stutter are the two sides of the gap threshold. Smoothness can be designed directly by bounding the gap, independently of the rhythm a mode is trying to deliver.
+
+2.4 Short bursts are the efficient ones; long bursts mainly buy discomfort
+   * With kilohertz-carrier bursts, sensory threshold falls as the burst lengthens only up to a few milliseconds (utilization time ~7 ms at 50 bursts/s), while pain-tolerance threshold keeps falling out to 20 ms and beyond. The recommended burst length for maximum separation of sensation from pain is 1–4 ms. [A: Ward and colleagues 2007, 2009]
+   * The current saving from adding cycles is confined to roughly the first four cycles. [A: Luu and colleagues 2026]
+   * Shorter pulses separate sensory, motor and pain thresholds better and favour large touch fibres over small pain fibres. [A: Alon 1983 and later]
+   * The integration that lets several weak monophasic pulses add up does not work for biphasic waveforms. [C]
+   * Consequence: v1's 7–9-cycle bursts at 540–680 Hz (10–17 ms) sit in the region where extra length adds pain recruitment faster than sensation. Extra cycles are still useful as an intensity and texture dimension, because a strongly supra-threshold fibre can fire more than once inside one burst, but they are not a route to "deeper charge integration". [D]
+
+2.5 Carrier frequency: higher is more comfortable and reaches deeper, within limits
+   * Sensory, motor and pain thresholds all fall from 1 kHz to about 10 kHz, and the pain-to-sensory ratio keeps rising with frequency, so higher carriers give more comfortable sensory stimulation. [A: Ward and Robertson 1998]
+   * Skin impedance falls with frequency, so a higher carrier loses less voltage in the skin and delivers relatively more to deeper tissue. [C, with standard skin-impedance physics] This is the opposite of the v1 statement that 300–500 Hz carriers penetrate deeper.
+   * Through skin, pulsed high carriers with short bursts gave the most nerve activation per joule. [C]
+   * Tissue-safety (Shannon-type) limits on charge per phase set a minimum carrier at high intensity: worked examples give about 450 Hz for a 15 cm2 electrode and about 750 Hz for a 9 cm2 electrode at the strongest levels used. [C]
+   * The FOC-Stim's own designer reports that carrier frequency has only a small or unclear effect on feel. [C]
+   * Consequence: there is no evidence for a 500–720 Hz neural "sweet spot". 500 Hz is a floor, not a target. Depth is governed mainly by electrode size and spacing.
+
+2.6 Regular timing drives sacral reflexes best; irregular timing slows numbing
+   * In the cat, regular 33 Hz stimulation of the dorsal genital nerve was never beaten by any patterned train with the same average rate. Alternating intervals (20/40 ms and 10/50 ms) matched it. Random intervals and 100 ms on/off blocks were significantly worse. [B: McGee and Grill 2016] The v1 statement that 25/40 Hz doublets are significantly stronger than uniform spacing misreports this study.
+   * The same pathway switches reflex with rate: about 10 Hz gives a storage-like response, 33–40 Hz an excitatory one, and the interval, not the pulse count, is what matters. [B: Boggs 2006 and related] The measured reflex is bladder contraction; its use here as a stand-in for sexual reflexes is an extrapolation. [D]
+   * Sacral-root stimulation gave the largest erectile pressure at 30–40 Hz. [B]
+   * Randomising pulse intervals reduced the number of intensity top-ups people needed, though the effect was small in a 20-minute session. [A: 2019 crossover trial] Users report that random intervals or occasional dropped pulses slow numbing and feel more natural. [C]
+   * Consequence: use regular timing where the goal is reflex drive or rhythmic build, and irregular timing where the goal is fresh texture. Do not mix them in the same voice.
+
+2.7 The receptor and reflex bands that have direct support
+   * Genital Krause corpuscles (mouse) are rapidly adapting vibration sensors most sensitive at 40–80 Hz; activating their afferents alone evokes erection and vaginal contraction, and losing them impairs intromission and ejaculation. [B: Qi and colleagues 2024]
+   * In women, 20 Hz stimulation of the dorsal genital nerve (200–400 us pulses, 20–30 minutes) raised subjective arousal; lubrication, arousal and orgasm scores improved over 12 sessions in a pilot. [A, small n]
+   * Penile vibration at 100 Hz (useful range 70–110 Hz) with large amplitude is the standard way to trigger the ejaculation reflex in men with spinal cord injury; amplitude mattered more than anything else (96% versus 32% success). [A: Sonksen 1994, 2002]
+   * Consequence: 20 Hz, 33–40 Hz, 40–80 Hz and 70–110 Hz each have some direct support. The 70–110 Hz band is the best-supported climax driver, which contradicts v1's hard exclusion of rates above 90 Hz.
+
+2.8 Adaptation is slow and central; brief dips do not address it
+   * Sensation fades over about 15 minutes of constant stimulation and recovers over minutes (time constants of 0.3–1.2 minutes up to 15 minutes are reported). [A]
+   * Stronger stimulation adapts more slowly; intermittent stimulation ends at a higher sensation level; rates below 10 /s barely adapt and very high rates adapt fast. [A: Buma 2007, Kaczmarek]
+   * Consequence: v1's 250 ms relief dip is two orders of magnitude shorter than the recovery time and cannot restore sensitivity. Recovery needs rests of seconds to tens of seconds per site.
+
+2.9 Pleasantness depends on how fast the sensation moves
+   * Stroking is rated most pleasant at 1–10 cm/s, peaking near 3 cm/s. The same inverted-U appears for apparent motion made with vibration actuators that excite only fast touch fibres, so it does not depend on the slow C-tactile fibres that electrical stimulation cannot select. [A: Loken 2009; 2025 preprint]
+   * Consequence: spatial sweeps across the electrodes should move at an equivalent 1–10 cm/s. v1's 1.5 Hz rocking in Mode 4 is several times too fast to fall in the pleasant range for typical electrode spacing.
+
+2.10 Rhythm, predictability and the climax pattern
+   * A theoretical model proposes that climax is a threshold event reached by sustained rhythmic entrainment, with predictable rhythm deepening absorption. [D: Safron 2016, a model, not data]
+   * Measured male orgasm contractions start about 0.6 s apart and lengthen by about 0.1 s per contraction over 10–15 contractions, peaking in force at the 7th–8th. [A: Bohlen 1980] The textbook figure is 0.8 s.
+   * Consequence: v1's 0.85–1.15 Hz cadence is slower than the measured rhythm, and its accelerate-then-settle shape is the reverse of the real series, which decelerates.
+
+
+3. Universal Waveform Rules
+These apply to every mode. A mode may narrow them but not break them.
+
+Rule 1 — Levels are set in sensation units (Q0), not milliamps
+   * The output level, the power cap and every voice's share are expressed as target Q0. The firmware converts to current per voice with I = Q0 * 2*pi*f * (1 + 1/(2*f*tau)), using the voice's own carrier and the user's calibrated tau (default 355 us).
+   * A voice therefore keeps the same strength when its carrier changes, and a high-carrier voice automatically receives the extra current it needs.
+   * The milliamp ceiling and every other electrical limit in Section 7 still apply after conversion.
+   * The level control is perceptually linearised with the power law of 2.2, so equal steps of the control give equal steps of sensation.
+
+Rule 2 — Voices share time, not amplitude
+   * At any instant one voice is dominant and fires at 70–100% of the level. Supporting voices fire in the gaps between the dominant voice's bursts, at 50–100% of the level, instead of overlapping it at a fraction.
+   * A supporting voice is either at or above 35% of the level or switched off. No voice is specified below that; it would be imperceptible while still consuming headroom.
+   * Bursts that do overlap are bounded so their combined peak never exceeds the level (unchanged from v1).
+
+Rule 3 — Bursts are short
+   * Default burst length 4–6 carrier cycles, and 4–8 ms in duration. Hard maximum 8 cycles. Longer bursts are reserved for deliberate heavy-beat effects at rates below 20 /s.
+   * Rise 1.25–1.5 cycles; fall about 1 cycle. Slower rises only when a softer onset is wanted as texture.
+   * To make a mode stronger, raise Q0 or add bursts (Rule 4); do not lengthen bursts beyond 8 cycles.
+
+Rule 4 — Rhythm rate and fill rate are separate, and the silent gap is a controlled quantity
+   * Every mode has a rhythm rate (the neural or experiential tempo it is built around, 10–110 /s) and a maximum silent gap.
+   * Three continuity classes:
+      * Smooth: no silent gap longer than 10 ms.
+      * Flutter: gaps of 12–20 ms.
+      * Tap: gaps of 25 ms or more.
+   * When the rhythm rate alone would leave gaps longer than the class allows, the gap is filled in one of two ways:
+      * Multiplets: each rhythm beat is a group of 2–4 bursts spaced 3–6 ms apart.
+      * Modulated fill: bursts run at 60–100 /s and their amplitude is modulated at the rhythm rate with a depth of 30–100%.
+   * The Character control (v1) becomes the continuity control: Buzz = Smooth, the middle = Flutter, Layered = the mode's own design.
+
+Rule 5 — Carriers
+   * Main voices use 650–1000 Hz. Accent and shimmer voices use 1000–1500 Hz with 3–4-cycle bursts.
+   * No voice goes below 500 Hz. Above a level of 3 uC the floor rises to the minimum carrier computed from the charge limit of Section 7 for the configured electrode area.
+   * Carrier is not used to place a sensation deep or shallow. Use it for comfort (higher is gentler) and texture.
+
+Rule 6 — Timing regularity is chosen per mode class
+   * Reflex and Climax modes: the dominant voice's rhythm is strictly regular. No interval jitter, no random drops.
+   * Texture modes: intervals are randomised by 15–30%, or a pulse is randomly dropped or inserted a few percent of the time.
+   * Variation in Reflex and Climax modes comes from slow drift of level, rate and position over seconds, never from pulse-to-pulse randomness.
+
+Rule 7 — Adaptation is managed on its real time scale
+   * Site rotation (3 or 4 electrodes): the focus moves between zones so that each zone spends 20–40% of every 1–2 minutes at reduced level.
+   * Breathers (any topology): every 60–120 s the level eases to 40–60% for 4–10 s, timed to an exhalation, then returns over 2–3 s.
+   * Slow drift: rhythm rate, carrier and burst length wander within the mode's range over 20–90 s.
+   * Optional adaptation compensation, off by default: the level creeps up by at most 1–2% per minute, never past the power cap, and resets after any breather or drop.
+   * All of this is suspended during climax wind-up and summit.
+
+Rule 8 — Motion is slow
+   * Any sweep of the sensation between electrode sites moves at an equivalent 1–10 cm/s, default 3 cm/s. The host supplies the electrode spacing; the firmware converts to sweep time. For 8–12 cm spacing this is one traverse in roughly 1–10 s.
+   * Faster movement is allowed only as a brief accent.
+
+Rule 9 — Steering by second harmonic is secondary
+   * The asymmetry between the two electrodes produced by adding a second harmonic relies on the difference in effectiveness between a short tall lobe and a long shallow one, which shrinks as half-cycles become longer than tau. At 650–1000 Hz it is modest. [D]
+   * On 3 and 4 electrodes, position is controlled by electrode weights. Second-harmonic steering is used mainly on 2 electrodes, limited to +/-0.35, and its headroom cost is counted against the level.
+
+
+4. The Twelve Synthesis Modes
+Each mode states its class (which fixes timing under Rule 6), rhythm, continuity, dominant voice and support. Carriers and burst lengths not stated follow Rule 3 and Rule 5 defaults (800 Hz, 5 cycles). "Level" means the current output level in Q0.
+
+4.1 Mode 1 — Krause Harmonic Tide. Class: Texture. Continuity: Smooth.
+   * Basis: Krause corpuscle sensitivity at 40–80 Hz (2.7).
+   * Dominant voice: 45 /s at the exhale trough to 75 /s at the inhale apex, 800 Hz, 5 cycles, 85–100% of level following the breath.
+   * Support: a 1200 Hz, 3-cycle shimmer burst placed midway between dominant bursts, at 50% of level, fading in over the inhale. Off below 35%.
+   * Timing: intervals randomised by 10%.
+   * Motion: one anterior-to-posterior traverse per breath.
+
+4.2 Mode 2 — Biomimetic ON–OFF Surge. Class: Texture. Continuity: Smooth.
+   * Basis: rapidly adapting afferents respond to change, at onset and at release.
+   * Sustained phase: 40–65 /s, 750 Hz, level and rate rising with the rate of inhalation.
+   * OFF flare: for 300 ms at the start of exhalation, 3-cycle bursts at 1200 Hz and 90–110 /s take over at full level, then hand back.
+   * The flare replaces the sustained voice for its duration; it is not added on top.
+
+4.3 Mode 3 — Sacral Summation Ramp. Class: Reflex. Continuity: Smooth.
+   * Basis: regular 33–40 Hz is the best-supported sacral excitatory rate (2.6).
+   * Dominant voice: strictly regular, 33 /s rising to 40 /s across inhalation, 700 Hz, 5 cycles, full level.
+   * Fill: one burst at 50–70% of level midway between dominant bursts, giving a 66–80 /s composite with a 33–40 /s accent.
+   * No randomisation.
+
+4.4 Mode 4 — Meissner Velvet Flutter. Class: Texture. Continuity: Flutter (kept deliberately complex).
+   * Dominant voice: 25–50 /s across the breath, 900 Hz, 4 cycles, 80–100% of level.
+   * Support: a second voice at 1100 Hz fires in the gaps at an unrelated rate (0.62 x the dominant rate), at 50–70% of level.
+   * Timing: intervals randomised by 20%.
+   * Motion: continuous slow orbit or rock at 3 cm/s equivalent (about 0.1–0.3 Hz), replacing the v1 1.5 Hz rock.
+
+4.5 Mode 5 — Isochronic Entrainment Carrier. Class: Reflex. Continuity: Smooth. (Replaced 2026-11-16; see 13.3.)
+   * Basis: the tactile steady-state response is largest for amplitude modulation at 21–27 Hz [A]; synchronous touch and sound strengthen multisensory binding, with a tolerance of about 25 ms [A]. Whether this deepens absorption is [D].
+   * Carrier: strictly regular 33 /s anchor plus two equal fills (99 /s fused train), 900 Hz, 4 cycles, all at full level.
+   * Modulation: the whole train is amplitude-modulated 50 % (gain 0.5–1.0) at the rate of the isochronic tone, phase-locked to it up to 27 Hz. Above 27 Hz it runs at half the tone rate, unlocked. With no tone playing it free-runs at 24 Hz.
+   * Motion: one anterior-to-posterior traverse per breath. No randomisation.
+
+4.6 Mode 6 — Exhale Parasympathetic Velvet. Class: Texture. Continuity: Smooth on the exhale, Flutter on the inhale.
+   * Inhale: 40 /s, 800 Hz, 50–60% of level.
+   * Exhale: rate rises to 60 /s and level swells to 100% by the end of the exhalation.
+   * Timing: intervals randomised by 10%. Motion: posterior to anterior across the exhale.
+
+4.7 Mode 7 — Non-Repeating Drift. Class: Texture. Continuity: drifts between Flutter and Smooth.
+   * Single dominant voice with random intervals of 12–25 ms (40–83 /s) and a 3–5% chance of a dropped or inserted burst.
+   * Carrier drifts 650–1000 Hz and burst length 4–6 cycles over 20–90 s.
+   * Site rotation runs at twice its normal pace.
+   * This mode carries the anti-habituation role; the irrational three-voice triad of v1 is dropped because simultaneous sharing costs sensation (2.2).
+
+4.8 Mode 8 — Pudendal Reflex Wave. Class: Reflex. Continuity: Smooth or Flutter (user choice).
+   * Dominant voice: strictly regular 33 /s (range 30–36 /s, moving slowly with the breath), 700 Hz, 5 cycles, full level.
+   * Smooth variant: a fill burst at 50–70% of level midway between beats.
+   * Flutter variant: a doublet, second burst 5 ms after the first. The doublet is offered for its feel; the evidence does not show it drives the reflex harder than regular 33 /s (2.6).
+   * Alternative rhythm: 20 /s, the rate used in the human arousal studies (2.7), with triplets to bound the gap.
+
+4.9 Mode 9 — Deep Throb. Class: Reflex. Continuity: Tap (by design).
+   * Rhythm 10–20 /s, strictly regular.
+   * Each beat is a triplet of 5-cycle bursts at 650 Hz spaced 4 ms apart, full level. At 10–14 /s, bursts may extend to 8 cycles.
+   * No second voice.
+   * Basis: experiential (a heavy, slow beat). The v1 physiological claim for this band is not supported (Section 9).
+
+4.10 Mode 10 — Reflex Switch. Class: Reflex. Continuity: Tap on the inhale, Smooth on the exhale.
+   * One voice glides from Mode 9's pattern at 15 /s on the inhale to Mode 3's pattern at 33–40 /s on the exhale, crossing 25 /s at the turn of the breath.
+   * Motion: posterior on the inhale to anterior on the exhale, one traverse per half breath.
+
+4.11 Mode 11 — Tri-Band Climax Drive. Class: Climax. Continuity: Smooth.
+   * Anchor: strictly regular 33 /s, 700 Hz, 5 cycles, full level.
+   * Fill: 3-cycle bursts at 1200 Hz between anchor bursts, giving a 99 /s composite (the 70–110 Hz band of 2.7), at 60–100% of level, rising with stage progress.
+   * Slow accent: every second anchor burst is raised by 15% (within the cap), giving a 16.5 /s pulse.
+   * Macro swell 0.12 to 0.58 Hz as in v1. No randomisation, no breathers, no site rotation.
+
+4.12 Mode 12 — Climax Burst Wave. Class: Climax. Continuity: Smooth within each surge.
+   * Build cadence: surges accelerate steadily from 1.0 Hz to 1.6 Hz across the summit, with no settling back.
+   * Each surge: the Mode 11 anchor-plus-fill pattern, level swelling from 70% to 100%, moving posterior to anterior.
+   * Contraction series: when the host signals climax, the cadence switches to intervals starting at 0.6 s and lengthening by 0.1 s per surge for 10–15 surges, with peak level at the 7th–8th (2.10).
+   * The host may substitute its own cadence; the firmware keeps the phase continuous across any change.
+
+
+5. Modulators and the Climax Arc
+5.1 Respiratory coupling: unchanged from v1 (breath wave, slope, period, phase offset).
+5.2 Micro-events:
+   * Inhale crest and exhale flare are kept as brief accents.
+   * The 250 ms refractory dip is removed; it is replaced by the breathers of Rule 7.
+   * The afterglow valley is kept as a longer rest: one full breath at 50–60% of level every M breaths.
+5.3 Iso-sensation balancing: the three-band burst-rate contour of v1 is kept. Carrier compensation is now handled by Rule 1 and is no longer part of this contour.
+5.4 Audio and isochronic coupling: unchanged, but in Reflex and Climax modes they modulate level only, never timing.
+5.5 Fractionation drops: unchanged. A drop counts as a breather for Rule 7.
+5.6 Climax arc:
+   * Stage 1 (wind-up): Mode 11; all randomness, breathers and rotation suspended; level and fill share rise steadily and predictably.
+   * Stage 2 (summit): Mode 12 build cadence; contraction series on the host's signal.
+   * Stage 3 (landing): Mode 6 at the landing level; adaptation features resume after 30 s.
+
+
+6. Calibration
+6.1 Chronaxie (once per electrode setup): the user matches the strength of a 500 Hz and a 1000 Hz test burst train; tau is solved from the two currents using the matching relation of 2.1. Bounded to 200–600 us.
+6.2 Level anchors: the user sets three points in Q0 — just detectable, comfortable, and maximum acceptable. The level control spans detectable to maximum; the power cap may not exceed the maximum.
+6.3 Electrode area and spacing: entered per topology. Area feeds the charge limit (Section 7) and the carrier floor (Rule 5); spacing feeds motion speed (Rule 8). Areas within one topology should not differ by more than 3–4 times.
+6.4 Burst-rate contour: the v1 three-point calibration at 15, 33 and 60 /s is kept.
+
+
+7. Safety Invariants
+The six v1 invariants stand unchanged: bounded pulse windows, zero-sum currents, volt-second and drive-voltage bounding, asymmetric slew, immutable ceiling and user power cap (including steering and all fast modulation), and link-loss decay with latched disarm. Version 2 adds:
+
+7. Charge-per-phase limit: for every burst, the charge of one half-cycle must satisfy Q <= sqrt(10^k * A), with Q in uC, A the smallest active electrode area in cm2 and k = 1.7 by default (never above 2.0). If a voice would exceed it, its carrier is raised first and its level reduced second.
+8. RMS current limit: the rms current through any electrode, averaged over 1 s, stays within 50 mA below 400 Hz, 80 mA below 1500 Hz and 100 mA above (IEC 60601-2-10 figures), scaled down for electrodes smaller than 2 cm2.
+9. Level conversion is one-way safe: converting Q0 to current (Rule 1) can never raise a voice above the milliamp power cap; if the conversion asks for more, the voice is held at the cap and reported as limited.
+10. Calibrated maximum: default 100 mA. Raising it toward the 200 mA hardware limit is an explicit user action.
+
+
+8. What the Current Firmware Would Need (in priority order)
+   1. Q0-based level conversion with per-voice carrier compensation and a tau setting (Rule 1). Small change on the ESP32; largest expected gain for high-carrier voices.
+   2. Time-shared voices: schedule supporting bursts in the gaps of the dominant voice at 50–100% of level (Rule 2). The STM32 peak bound is already overlap-aware and the per-pulse floor already exists; the scheduler needs gap placement instead of free-running rates.
+   3. Gap control: a per-voice maximum silent gap with multiplet or modulated fill (Rule 4), and Character remapped to continuity. Extends the existing doublet mechanism to 2–4 bursts and per-burst amplitude.
+   4. Shorter default bursts and 650–1000 Hz main carriers (Rules 3 and 5). Parameter changes only.
+   5. Regular timing in Reflex and Climax modes, random intervals and drop/insert in Texture modes (Rule 6).
+   6. Breathers, site rotation and slow drift replacing the 250 ms dip (Rule 7).
+   7. Motion speed in cm/s with electrode spacing from the host (Rule 8).
+   8. Charge-per-phase and rms limits on the STM32, with electrode area from the host (Section 7).
+   9. Mode 12 contraction series and host climax signal.
+   10. Calibration flow for tau and level anchors in the app (Section 6).
+
+
+9. v1 Statements Not Supported by the Research
+   * "Lower carriers (300–500 Hz) penetrate deeper." Skin impedance behaviour points the other way (2.5).
+   * "500–720 Hz is the neural sweet spot." No evidence found; higher carriers are more comfortable and 500 Hz is a safety floor (2.5).
+   * "25/40 Hz alternating intervals produce significantly stronger reflex output than uniform spacing (McGee and Grill 2016)." The study found regular 33 Hz was never beaten (2.6).
+   * "Frequencies above 90 Hz recruit inhibitory interneurons that suppress the reflex." No source found. The 70–110 Hz band is the clinical standard for triggering ejaculation by vibration (2.7).
+   * "Frequencies above 30 Hz suppress hypogastric activity; 10–24 Hz evokes deep pelvic throbbing." The supported finding is narrower: about 10 Hz and 33 Hz select opposite bladder reflexes in the cat (2.6).
+   * "Longer plateaus deliver stronger charge integration per pulse." Not for biphasic waveforms; the gain is confined to the first few cycles and pain recruitment grows with burst length (2.4).
+   * "A 250 ms dip lets receptors recover." Recovery takes tens of seconds to minutes (2.8).
+   * "LSt activation requires three pathways within a 100–250 ms window." Not checked against a source in this review; treated as unverified.
+   * "Climax contractions run at 0.85–1.15 Hz." Measured series start near 1.7 Hz and decelerate (2.10).
+
+
+11. Implementation Notes (Engine 2, 2026-11-09)
+11.1 Selection and transport
+   * Host key engine = 2 (default) selects this specification; engine = 1 keeps the v1 design. The app setting is "Synthesis engine" in the FOC-Stim panel.
+   * The ESP32 marks engine-2 frames with flag bit 3 of the 68-byte 0xA5 frame and packs 10 bits of per-voice shape into the low mantissa bits of pulse_freq_hz and carrier_freq_hz (value error < 0.1 Hz). The bits carry:
+      * in pulse_freq_hz: fill role, fill count, multiplet count, multiplet gap and fall time;
+      * in carrier_freq_hz: interval jitter, drop/insert, accent and anchor voice.
+   * Chronaxie, electrode area and charge-criterion k travel in control command 10. The milliamp power cap travels in the new command 11. Both are resent every second.
+11.2 Rule 1 (sensation units)
+   * Level curve: calibrated anchors (Q_det, Q_comf, Q_max) give a C1 curve g(u) = A u^(1/b) + B above u = 0.15, with a tangent linear toe below. b is fitted so that Q_comf falls at mid-control. The fit allows b = 0.5 to 3, because anchors with "comfortable" low in the range need a convex curve (b < 1).
+   * Uncalibrated: the level is linear between Zero Cal and Max Cal expressed at 700 Hz, so a 700 Hz voice receives exactly the engine-1 current.
+   * Milliamp cap = the user's Q0 cap expressed at 1000 Hz, never above Max Cal or 200 mA.
+   * Voice above the cap: when a voice's compensated current would exceed the cap, its carrier is first lowered toward 950 Hz, and only then is the current clamped. The ESP32 does this for the milliamp cap. For the drive-voltage ceiling, the STM32 compares carriers between 950 Hz and the current one, keeps the one that delivers the most Q0, and only then applies uniform scaling.
+11.3 Power cap, reinterpreted
+   * Engine 2 voices share time, so the v1 rule "sum of voice currents <= cap" does not apply.
+   * The rule becomes: every burst's instantaneous peak, including steering, stays <= the milliamp cap. The STM32 enforces this per burst, using the cap from command 11.
+   * Average power rises when support bursts fill gaps. It is bounded by the rms limit (invariant 8).
+11.4 Rules 2-4 (scheduling)
+   * The STM32 event scheduler fires exactly one burst per play_pulse window, each separated by its exact silent gap. A burst is one of:
+      * an anchor beat;
+      * a multiplet follower;
+      * a phase-locked gap fill, placed so all silent gaps in the beat are equal;
+      * an inserted beat;
+      * a free texture voice, which waits for the gap instead of overlapping.
+   * Bursts never overlap.
+   * Multiplet spacing is the SILENT gap (end of one burst to start of the next). A 5-cycle 700 Hz burst lasts 7.1 ms, so onset spacing of 3-6 ms would overlap.
+   * Continuity: each mode declares Smooth (10 ms), Flutter (20 ms) or Tap. Character tightens the target gap to 25 - 15 x Character ms. Fills are added, up to 4 per beat, until the gap meets the target.
+   * Rule 2's 35% floor applies to every non-anchor voice.
+11.5 Rule 3 (envelope)
+   * Rise and fall are independent. Engine 2 uses a 1.25-1.5-cycle rise and a 1.0-cycle fall; a 5-cycle burst therefore spends 55% of its length at the flat top.
+   * Widths are clamped to 3-8 cycles and carriers to 500-1500 Hz.
+11.6 Rules 6-8
+   * Reflex and Climax modes: jitter and drop/insert are forced to 0.
+   * Texture modes: per-voice interval jitter up to 35% and drop/insert up to 7%. Both scale with (1 - Character) and are gated by the host jitter switch.
+   * Breathers: every 60-120 s, at an exhalation start, the level eases to 40-60% over 1.5 s, holds 4-10 s, and returns over 2.5 s. Suspended in Climax modes and during wind-up and summit.
+   * Afterglow valley: one breath at 55%. All slow level modulators are rate-limited to 0.8/s.
+   * Site rotation (3/4 electrodes, no host pan): a 0.45-depth focus circling every 90 s (45 s in Mode 7).
+   * Slow drift: three Ornstein-Uhlenbeck processes with ~40 s correlation time.
+   * Optional adaptation compensation (+1.5%/min, at most +20%).
+   * Motion: position moves at <= 2 x speed / spacing per second. Mode 2's flare and Mode 12's surges are allowed 6x that.
+11.7 Safety (invariants 7-10)
+   * Charge criterion: applied by the STM32 in both engines, with Q = I / (2 pi f) as defined in 2.1. The carrier is raised first (at constant Q0 when tau is known), up to 1500 Hz, and the level is reduced second.
+   * The physical charge of a sine half-cycle is I / (pi f), twice that figure. A literal Shannon criterion is therefore about 2x stricter than the one applied here. Lowering k by 0.6 approximates it.
+   * Rolling rms: 1-s exponential average per electrode against the IEC figures, scaled down below 2 cm2.
+   * Test tones: limited by Max Cal and ramped at 25 mA/s. The app stops them, and the device ignores them 10 s after the last refresh.
+11.8 Modes 8 and 12
+   * Mode 8 offers Smooth (33/s with mid-gap fill), Doublet (5 ms silent gap) and 20/s triplets.
+   * The Mode 12 contraction series (13 surges, 0.6 s lengthening by 0.1 s, peak at the 7th-8th) starts on host key cx_seq. The app increments it automatically at 80% of the summit stage, or from the "Contraction series" button.
+
+
+10. Sources
+   * Ward AR, Lucas-Toumbourou S. Lowering of sensory, motor, and pain-tolerance thresholds with burst duration using kHz-frequency AC. Arch Phys Med Rehabil 2007. https://www.sciencedirect.com/science/article/abs/pii/S0003999307002973
+   * Ward AR, Chuen WL. Part II. Arch Phys Med Rehabil 2009. https://pubmed.ncbi.nlm.nih.gov/19735792/
+   * Ward AR. Electrical stimulation using kilohertz-frequency alternating current. Phys Ther 2009. https://academic.oup.com/ptj/article/89/2/181/2737613
+   * Ward AR, Robertson VJ. Sensory, motor, and pain thresholds for stimulation with medium frequency alternating current. Arch Phys Med Rehabil 1998. https://pubmed.ncbi.nlm.nih.gov/9523778/
+   * Luu BL et al. Temporal summation in human peripheral axons stimulated transcutaneously with a 10-kHz waveform. Exp Physiol 2026. https://physoc.onlinelibrary.wiley.com/doi/full/10.1113/EP092659
+   * Alon G et al. Optimization of pulse duration and pulse charge during TENS. Aust J Physiother 1983. https://www.sciencedirect.com/science/article/pii/S000495141460670X
+   * McGee MJ, Grill WM. Temporal pattern of stimulation modulates reflex bladder activation by pudendal nerve stimulation. Neurourol Urodyn 2016. https://pubmed.ncbi.nlm.nih.gov/26147580/
+   * Boggs JW et al. Frequency-dependent selection of reflexes by pudendal afferents in the cat. J Physiol 2006. https://physoc.onlinelibrary.wiley.com/doi/10.1113/jphysiol.2006.111815
+   * Qi L et al. Krause corpuscles are genital vibrotactile sensors for sexual behaviours. Nature 2024. https://www.nature.com/articles/s41586-024-07528-4
+   * Bottorff EC, Bruns TM et al. Short-term dorsal genital nerve stimulation increases subjective arousal in women with and without spinal cord injury. https://pmc.ncbi.nlm.nih.gov/articles/PMC12906854/
+   * Zimmerman LL et al. Transcutaneous electrical nerve stimulation to improve female sexual dysfunction symptoms: a pilot study. Neuromodulation 2018. https://pubmed.ncbi.nlm.nih.gov/30247794/
+   * Sonksen J et al. Ejaculation induced by penile vibratory stimulation in men with spinal cord injuries: the importance of the vibratory amplitude. Paraplegia 1994. https://www.nature.com/articles/sc1994105
+   * Sonksen J, Ohl DA. Penile vibratory stimulation and electroejaculation. Int J Androl 2002. https://onlinelibrary.wiley.com/doi/full/10.1046/j.1365-2605.2002.00378.x
+   * Does frequency modulation of TENS affect habituation and mechanical hypoalgesia? Phys Ther 2019. https://pubmed.ncbi.nlm.nih.gov/30921466/
+   * Buma DG et al. Intermittent stimulation delays adaptation to electrocutaneous sensory feedback. IEEE TNSRE 2007. https://pubmed.ncbi.nlm.nih.gov/17894276/
+   * Electrotactile perception properties and its applications: a review. https://www.researchgate.net/publication/360230760_Electrotactile_Perception_Properties_and_Its_Applications_A_Review
+   * A comprehensive survey of electrical stimulation haptic feedback in HCI. https://arxiv.org/html/2504.21477v2
+   * Pleasant touch mediated by A-beta afferents remains primarily dependent on tactile velocity (preprint, 2025). https://www.biorxiv.org/content/10.64898/2025.11.29.690443v1.full
+   * Safron A. What is orgasm? A model of sexual trance and climax via rhythmic entrainment. 2016. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5087698/
+   * Bohlen JG et al. The male orgasm: pelvic contractions measured by anal probe. Arch Sex Behav 1980. https://pubmed.ncbi.nlm.nih.gov/7458658/
+   * restim wiki (diglet48): pulse rate. https://github.com/diglet48/restim/wiki/pulse-rate
+   * restim wiki: nerve activation. https://github.com/diglet48/restim/wiki/nerve-activation
+   * restim wiki: estim safety. https://github.com/diglet48/restim/wiki/estim-safety
+   * diglet48 on waveform parameters (Howl issue 8). https://github.com/Amethyst-Sysadmin/Howl/issues/8
+
+12. Audit Changes (2026-11-16)
+Both firmwares compile; none of this has been run on the device.
+12.1 Safety
+   * Test tone: now bounded by the user's power cap as well as Max Cal, and ignored 10 s after the host last sent test_hz / test_ma (11.7 described this timeout; it did not exist).
+   * Engine-2 urgent cut frames now scale the per-voice currents by the level reduction just applied (they previously re-sent the last tick's currents).
+   * STM32: a staged STOP is no longer overwritten by a later mid-pulse control packet; beats accumulated during a stall are discarded instead of replayed 0.3 ms apart.
+12.2 Climax arc (4.11, 4.12, 5.6)
+   * Wind-up -> summit hand-off: no 20 % dip and no fill fade when both designs are Climax class.
+   * Contraction series: surge phase is no longer reset (4.12 "phase continuous"); the envelope is 0.85 -> 1.0 at the 7th-8th surge -> 0.89, slewed at 0.3 /s, instead of a single-frame fall to 0.70. After the 13th surge the device holds a slow tail (1.9 s surges at 70 %) until the host changes stage, instead of returning to the build cadence at full level. contraction_k reports 13 during the tail.
+   * cx_seq is tracked every tick: an increment outside Mode 12 is consumed, and series state is cleared on leaving Mode 12.
+   * Host: the summit is held open until a running series (15.6 s) has finished. The "Now - Contraction Series" button works from any stage (jumps to summit first) and logs time from wind-up start; "Fit stage durations" sets wind-up = 0.6 T and sizes the summit so the automatic series lands at the median logged T (needs 3 arcs).
+   * Landing: default boost also applies to the landing start level (no step at stage-3 entry); breathers, valley and site rotation resume 30 s into the landing; the landing can no longer be selected from the plateau.
+   * Climax-class modes selected on the plateau no longer receive valley, crest accent, drift or adaptation gain.
+   * stop(), disarm and starting calibration end any climax arc.
+12.3 Rule 7
+   * Breather and afterglow valley no longer multiply (the deeper one applies); a drop or a valley postpones the next breather; the valley times out after 1.6 breaths and is dropped when breath coupling is off.
+   * Adaptation compensation lowered from +1.5 %/min to +1.0 %/min (sources support 0.3-1 %/min).
+12.4 Rules 3 and 4
+   * STM32 rise-time axis minimum lowered from 2.0 to 1.25 cycles, so the 1.25-1.5-cycle rise of 11.5 actually reaches the output (a 3-cycle fill previously had no flat top).
+   * Rhythms below 10 /s played at 2T - 0.1 s; the post-burst wait is now capped at 50 ms.
+   * A designed fill that no longer fits is switched off on the ESP32 instead of being left to the STM32.
+12.5 Effects coupling
+   * Stutter / micro-pulse events are counted by the engine; events closer than ~175 ms are no longer lost.
+   * Starting Harmonic Sync always attaches the pulse engine (the call sat in a branch that could not run after mount).
+12.6 Evidence notes that qualify earlier sections (not yet acted on)
+   * 2.7: the 70-110 Hz climax band comes from mechanical vibration in spinal-cord-injured men; mapping it to electrical burst rate is grade D.
+   * 2.7: in men, 20 Hz dorsal-nerve stimulation is the ejaculation-delaying protocol; treat it as a plateau rate.
+   * Rule 7 breathers (4-10 s, 2.5 s return) are short against measured adaptation time constants of 30-200 s; per-site rests of 30-60 s by site rotation fit the data better.
+   * Invariant 7: the restim author reports 1-2 days of skin irritation at k = 1.4 on 9 cm2; the default k = 1.7 is not a comfort-safe level, and the wire format cannot express k below 1.52.
+
+13. Rests, Isochronic Lock and Mode Review (2026-11-16, second pass)
+The ESP32 firmware compiles and the behaviour below was measured in a host simulation of the synthesizer; none of it has been run on the device. The STM32 firmware is unchanged in this pass.
+13.1 Rests (replaces the Rule 7 breather timing and 11.6)
+   * Host keys rest_s (hold, default 30 s, 0 = off, 4–90) and rest_every_s (default 150 s, 60–600). App: "Rest Length" and "Rest Every".
+   * 2 electrodes (and whenever site rotation is not running): about rest_every_s after the previous rest ends, at an exhalation start, the level eases over 3 s to 35–50 %, holds for rest_s x (0.8–1.2) and returns over half the hold (6–20 s). Simulated at defaults: one rest roughly every 200–230 s, 50–60 s below full level each, lowest 36–46 %.
+   * 3 / 4 electrodes: rests are taken site by site. Site rotation deepens from 0.45 to 0.80 and one revolution takes rest_every_s (half that in Mode 7); no whole-level breather runs. Simulated on 3 electrodes at defaults: the anchor level stays constant; each electrode falls to 29 % at its lowest and stays below 42 % for about 68 s of every 150 s.
+   * A fractionation drop or afterglow valley still postpones the next rest. Rests remain suspended in Climax modes, wind-up, summit and the first 30 s of landing.
+   * Basis: adaptation time constants of 30–200 s with recovery on a similar scale [A]; a 30 s return ramp reduces the onset spike [C]. The exact hold, depth and return values are [D].
+13.2 Isochronic phase lock (replaces the host-generated iso_mod of 5.4)
+   * The app reads the true phase of the audio pulse LFO (an analyser tap on the generator) and sends iso_hz and iso_ph with every frame. iso_ph is advanced by the stim-path lag (setting "Isochronic Lock Trim", default 35 ms) and pulled back by the audio output latency.
+   * The ESP32 runs its own phase at the 100 Hz tick and pulls it 15 % toward each host value (snapping if more than 0.2 cycle out). If no reference arrives for 0.5 s the lock is dropped. Simulated with 25 ms host frames and 0–8 ms read jitter: the output modulation lags the reference by about 4 ms at 6, 10, 16 and 24 Hz.
+   * Ordinary coupling (iso_depth up to 25 %, all modes except Mode 5): full depth to 12 Hz, tapering to zero at 20 Hz, because a level modulation faster than that is sampled too coarsely by 30–60 /s bursts and beats against them.
+   * A host that sends no iso_hz still gets the old iso_mod behaviour.
+   * Not locked: the phase of individual bursts on the STM32. The lock is on the level envelope, so the trim setting has to be judged by feel.
+13.3 Mode review (engine 2)
+   * Mode 1 Krause Harmonic Tide: kept. 40–80 /s has the direct receptor evidence [B]. Carrier drift removed (below).
+   * Mode 2 ON–OFF Surge: kept. Known deviation remains: the flare starts 220 ms after the breath apex instead of at it.
+   * Mode 3 Sacral Summation Ramp: kept unchanged; best-supported plateau rhythm.
+   * Mode 4 Velvet Flutter: kept. Carrier drift removed.
+   * Mode 5: replaced (4.5). The old Krause + Pacinian weave ran 100–150 /s at 1400 Hz for half of every breath. There is no genital evidence for a Pacinian band, high rates adapt fastest [A], and at mid-breath neither voice was dominant (both about 64 %, 68 % combined duty), against Rule 2.
+   * Mode 6 Exhale Velvet: kept. Fill-count hysteresis stops the composite rate flipping between 60 and 120 /s late in the exhale.
+   * Mode 7 Non-Repeating Drift: carrier now fixed at 800 Hz. One experienced-user report says a moving carrier makes intensity erratic and that carrier barely affects feel [C]; variety comes from random intervals, drop / insert and burst length. The +/-120 Hz carrier drift in the other Texture modes is removed for the same reason.
+   * Mode 8 Pudendal Reflex Wave: kept. For holding a plateau without tipping over, the 20 /s triplet variant is the one to use: 20 Hz is the ejaculation-delaying rate in the male dorsal-nerve literature [A, weak].
+   * Mode 9 Deep Throb: burst length now glides 8 -> 5 cycles across 12–16 /s instead of switching at 14 /s twice per breath. Low rates adapt least [A], so this is a good long-session mode.
+   * Mode 10 Reflex Switch: triplet / fill pattern now switches with hysteresis (exhale depth 0.45 / 0.55).
+   * Mode 11 Tri-Band Climax Drive: kept unchanged. The 99 /s composite rests on vibration data from spinal-cord-injured men (12.6), but no source supports a better alternative.
+   * Mode 12 Climax Burst Wave: the contraction series is now preceded by 2 s of sustained full drive, and the first surge starts from a crest. Total 17.6 s; the host holds the summit for 18.7 s.
+   * All modes: the continuity fill count has 8 % hysteresis.
+
+14. Edge & Hold, Event Signatures, Default Creep (2026-11-16, third pass)
+ESP32 firmware and app only; the firmware compiles and the figures below come from a host simulation, not the device.
+14.1 Edge & hold (host)
+   * Trigger: "Edge" in the floating stage bar, "I'm Close" in the climax panel, or hotkey E.
+   * Action: any climax arc is abandoned; the mode switches to Mode 8, 20 /s triplet variant; the level eases over 0.6 s to Edge Level (default 60 %, 30-90); it holds for Edge Hold (default 20 s, 5-120); then the previous mode and Mode 8 variant are restored and the level climbs back over Edge Rebuild (default 20 s, 5-90, raised cosine). The device's own upward slew still applies.
+   * Pressing again during the hold or the rebuild restarts the hold. Resume (hotkey R) ends the hold early. Host mode rotation, valleys and relief dips are suspended while it runs. Starting any climax stage, stop, disarm and calibration end it.
+   * Basis: 20 Hz dorsal-nerve stimulation as an ejaculation-delaying rate [A, weak]; stop-start practice [A, low quality, training effect]. The depth and durations are [D].
+   * Hotkeys while the output is active or armed: E edge, R resume, W wind-up, U summit, N now (contraction series), L landing, P plateau.
+14.2 Effects-event signatures (engine 2; replaces the single +12 % / 135 ms accent of 11.6)
+   * Events are edge-triggered on sequence counters: stut_seq, and the new host keys beat_seq and flash_seq.
+   * Stutter: 80 % for 20 ms, 62 % for 50 ms, 90 % for 20 ms, then 115 % for 110 ms. In Climax modes it stays a +12 % accent for 135 ms.
+   * Heartbeat / pendulum loop beat and audio transient (beat_seq): 115 % for 110 ms.
+   * Subliminal flash becoming visible (flash_seq): 108 % for 70 ms.
+   * Simulated worst single-frame fall 22 % (STM32 fast-cut threshold 45 %). The combined accent stays clamped to 0.5-1.35 and under the cap.
+   * "Couple Bilateral Ocular Pan" is now shown in FOC-Stim mode.
+14.3 Adaptation compensation
+   * Rate lowered to +0.5 %/min (simulated +0.50 %/min), still limited to +20 % and the cap, still reset by rests, drops and mode changes. On by default; existing saved settings are switched on once.
+
+15. Fixes After Device Testing (2026-11-17)
+Reported on the device: event couplings produced unpleasant amplitude spikes with no off switch, and in fixed-level use an amplitude modulation kept returning while disabled checkboxes re-enabled themselves.
+15.1 Causes found
+   * The Layout Editor keeps its own copy of the stim settings and pushed all of it into the engine on mode selection, effect-preset load, layout load, Trance Arc stage entry, connect and start. The copy was read from the engine only once, so edits made in the controller panel were reverted. A reproduction against the previous code switched power modulation back to breath surf (+/-15 units, on the internal 10 s LFO when Harmonic Sync is not running) and turned breath sync, peak accent, drift, afterglow and relief dips back on.
+   * The controller panel never read breath sync, bilateral pan, cut-on-drop or relief cycles back from the engine, so each open showed its defaults (sync and bilateral pan on) and the next change pushed them.
+   * The host raised the device's held "audio transient" bit whenever its micro-pulse window was open. Stutter ticks and, since 14.2, every heartbeat / pendulum beat opened it, with audio coupling off, giving a +15 % pulse per beat (every 0.6-1.4 s for 12 s of every 45 s at pendulum defaults).
+15.2 Changes
+   * The Layout Editor refreshes its copy from the engine before every push.
+   * The panel reads all of its settings back from the engine when it opens.
+   * Event accents (stutter, heartbeat / pendulum, subliminal flash) are off by default. Each has its own switch and strength (0-25 %, defaults 8 / 8 / 5 %); audio-transient accents use the beat strength and still require audio coupling and Transient Accent. They are stored globally and never carried by presets. Host key ev = stutter + 26 x beat + 676 x flash (%), 0 = off; a host that does not send it gets no accents.
+   * Each accent is a raised-sine bump of the set strength (stutter 140 ms, beat 110 ms, flash 80 ms). The stutter dip of 14.2 is removed. An event arriving during its own bump merges into it. The held transient bit is edge-triggered and no longer sent by the app. Simulated: with ev = 0 and every effect firing, the level does not move; at 8 % the largest 10 ms step is 2.3 %.
+   * "Keep my stim settings" (off by default): effect presets, layouts and Trance Arc stages leave stim settings alone; Trance Arc power scaling and stim presets picked in the panel still apply.
+   * The panel lists everything currently able to change the level ("Active now"), or "none - the level is fixed".
+   * stut_seq and drop_seq are sent as 16-bit values (the device compares them as 16-bit); worst-case macro line 906 of 1000 bytes before the TCP MAC.
+

@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+
+# Electron / packaging build outputs
+/dist/
+/out/
+/release/
+
+# PlatformIO firmware build artifacts & downloaded libraries
+.pio/
+**/.pio/
+
+# Local firmware & source backups / archived drafts
+/Firmware/stock_originals_backup/
+*.bak
+*.orig
+*.rej
+
+# Local user media library, thumbnails, SQLite databases & runtime files
+/files/
+hypnostation.db
+hypnostation.db-shm
+hypnostation.db-wal
+hypnostation.db-journal
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+.hypnostation_write_test_*
+.tmp_*
+focstim_telemetry/
+focstim_ml/
+coyote_ml/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+
+# IDE & editor files
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+
+# Logs, caches & Python bytecode
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm
+.eslintcache
+.cache/
+coverage/
+__pycache__/
+*.py[cod]
+
+# OS-generated files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

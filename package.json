@@ -1,0 +1,124 @@
+{
+  "name": "hypnostation",
+  "version": "1.0.0",
+  "description": "HypnoStation - Standalone Desktop Video Collage & Entrainment Engine",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/run_tests.mjs",
+    "build": "electron-builder",
+    "build:dir": "electron-builder --dir",
+    "build:win": "electron-builder --win nsis portable",
+    "build:mac": "electron-builder --mac dmg zip",
+    "build:linux": "electron-builder --linux AppImage deb tar.gz"
+  },
+  "keywords": [
+    "video",
+    "collage",
+    "entrainment",
+    "electron",
+    "sqlite",
+    "vue"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "node-gyp": "^11.1.0"
+  },
+  "build": {
+    "appId": "org.hypnostation.desktop",
+    "productName": "HypnoStation",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "preload.cjs",
+      "main.js",
+      "src/**/*",
+      "build/icon.png",
+      "!src/scripts/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/prebuilds/*.node",
+      "node_modules/better-sqlite3/build/Release/*.node"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.video",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSBluetoothAlwaysUsageDescription": "HypnoStation uses Bluetooth to communicate with optional companion hardware controllers.",
+        "NSBluetoothPeripheralUsageDescription": "HypnoStation uses Bluetooth to communicate with optional companion hardware controllers."
+      }
+    },
+    "linux": {
+      "icon": "build/icons",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "AudioVideo"
+    }
+  }
+}

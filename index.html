@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: media: data: blob:; script-src 'self' 'unsafe-eval' blob: hypno-src:; worker-src 'self' blob: file: hypno-src:; style-src 'self' 'unsafe-inline'; img-src 'self' file: media: data: blob:; media-src 'self' file: media: data: blob:; font-src 'self' data:; connect-src 'self' file: media: data: blob: hypno-src: ws: wss: http://127.0.0.1:* http://localhost:*;">
+    <title>HypnoStation</title>
+    <link rel="stylesheet" href="src/styles/app.css">
+    <script src="src/vendor/vue.global.prod.js"></script>
+</head>
+<body>
+    <div id="app" class="app">
+        <video_browser
+            v-show="current_view === 'video_browser'"
+            :class="{ 'is-hidden': current_view !== 'video_browser' }"
+            :now-playing="temp"
+            @go-shuffle="open('layout_selector')"
+            @open-video="open"
+            @go-images="open('image_browser')"
+            @go-audio="open('audio_browser')"
+            @go-downloader="open('downloader')"
+            @go-stats="open('usage_statistics')"
+            @go-coyote="open('coyote_controller')"
+        ></video_browser>
+        
+        <layout_selector
+            v-if="current_view === 'layout_selector'"
+            @shuffle="open"
+            @go-home="open('video_browser')"
+            @go-images="open('image_browser')"
+            @go-audio="open('audio_browser')"
+            @go-downloader="open('downloader')"
+            @go-stats="open('usage_statistics')"
+            @go-coyote="open('coyote_controller')"
+        ></layout_selector>
+        
+        <layout_editor
+            v-if="current_view === 'layout_editor'"
+            :collage-size="temp"
+            :is-child-window="is_child_window"
+            :child-window-id="child_window_id"
+            @go-home="open('layout_selector')"
+            @go-shuffle="open('layout_selector')"
+        ></layout_editor>
+
+        <layout_player
+            v-if="current_view === 'layout_player'"
+            :collage-size="temp"
+            :is-child-window="is_child_window"
+            :child-window-id="child_window_id"
+            :is-player-mode="true"
+            @go-home="open('layout_selector')"
+            @go-shuffle="open('layout_selector')"
+        ></layout_player>
+        
+        <video_player
+            v-if="current_view === 'video_player'"
+            :now-playing="temp"
+            @go-home="open('video_browser')"
+        ></video_player>
+
+        <image_browser
+            v-if="current_view === 'image_browser'"
+            @go-home="open('video_browser')"
+            @go-shuffle="open('layout_selector')"
+            @go-audio="open('audio_browser')"
+            @go-downloader="open('downloader')"
+            @go-stats="open('usage_statistics')"
+            @go-coyote="open('coyote_controller')"
+        ></image_browser>
+
+        <audio_browser
+            v-if="current_view === 'audio_browser'"
+            @go-home="open('video_browser')"
+            @go-shuffle="open('layout_selector')"
+            @go-images="open('image_browser')"
+            @go-downloader="open('downloader')"
+            @go-stats="open('usage_statistics')"
+            @go-coyote="open('coyote_controller')"
+        ></audio_browser>
+
+        <downloader
+            v-if="current_view === 'downloader'"
+            @go-home="open('video_browser')"
+            @go-images="open('image_browser')"
+            @go-audio="open('audio_browser')"
+            @go-shuffle="open('layout_selector')"
+            @go-stats="open('usage_statistics')"
+            @go-coyote="open('coyote_controller')"
+            @open-video="open"
+        ></downloader>
+
+        <usage_statistics
+            v-if="current_view === 'usage_statistics'"
+            @go-home="open('video_browser')"
+            @go-images="open('image_browser')"
+            @go-audio="open('audio_browser')"
+            @go-shuffle="open('layout_selector')"
+            @go-downloader="open('downloader')"
+            @go-coyote="open('coyote_controller')"
+            @open-video="open"
+        ></usage_statistics>
+
+        <coyote_controller
+            v-if="current_view === 'coyote_controller'"
+            @go-home="open('video_browser')"
+            @go-images="open('image_browser')"
+            @go-audio="open('audio_browser')"
+            @go-shuffle="open('layout_selector')"
+            @go-downloader="open('downloader')"
+            @go-stats="open('usage_statistics')"
+        ></coyote_controller>
+    </div>
+
+    <!-- Decoupled Pure JavaScript Root Application Entrypoint -->
+    <script type="module" src="./app.js"></script>
+</body>
+</html>

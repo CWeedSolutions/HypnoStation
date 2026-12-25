@@ -1,0 +1,114 @@
+syntax = "proto3";
+package focstim_rpc;
+
+
+enum AxisType{
+    AXIS_UNKNOWN = 0;
+    AXIS_POSITION_ALPHA = 1;    // position parameters
+    AXIS_POSITION_BETA = 2;
+    AXIS_POSITION_GAMMA = 3;
+
+    // AXIS_VOLUME_PERCENT = 10;    // not used
+    AXIS_WAVEFORM_AMPLITUDE_AMPS = 11;
+
+    AXIS_CARRIER_FREQUENCY_HZ = 20; // general pulse parameters
+    AXIS_PULSE_WIDTH_IN_CYCLES = 21;
+    AXIS_PULSE_RISE_TIME_CYCLES = 22;
+    AXIS_PULSE_FREQUENCY_HZ = 23;
+    AXIS_PULSE_INTERVAL_RANDOM_PERCENT = 24;
+
+    AXIS_CALIBRATION_3_CENTER = 30;
+    AXIS_CALIBRATION_3_UP = 31;
+    AXIS_CALIBRATION_3_LEFT = 32;
+
+    AXIS_CALIBRATION_4_CENTER = 40; // not used
+    AXIS_CALIBRATION_4_A = 41;
+    AXIS_CALIBRATION_4_B = 42;
+    AXIS_CALIBRATION_4_C = 43;
+    AXIS_CALIBRATION_4_D = 44;
+    AXIS_CALIBRATION_4_REDUCTION_IN_CENTER = 45;
+
+    AXIS_ELECTRODE_1_POWER = 50;
+    AXIS_ELECTRODE_2_POWER = 51;
+    AXIS_ELECTRODE_3_POWER = 52;
+    AXIS_ELECTRODE_4_POWER = 53;
+
+    // Multi-Oscillator Voice 1 parameters (Sub-Bass / Somatic Anchor Voice).
+    // Note: In both OUTPUT_MULTI_OSC_INTERLEAVED and OUTPUT_MULTI_OSC_SUMMED, each active
+    // voice uses its own independent pulse_frequency, pulse_width, and pulse_rise_time
+    // (scheduled via MultiOscScheduler::step_summed_burst_scheduler with per-voice
+    // raised-cosine envelopes in FourphaseModel::play_pulse_multi), while contributing
+    // its independent amplitude, carrier_frequency, and 4-electrode weights.
+    AXIS_VOICE_1_AMPLITUDE_AMPS = 100;
+    AXIS_VOICE_1_CARRIER_FREQUENCY_HZ = 101;
+    AXIS_VOICE_1_PULSE_FREQUENCY_HZ = 102;
+    AXIS_VOICE_1_PULSE_WIDTH_IN_CYCLES = 103;
+    AXIS_VOICE_1_PULSE_RISE_TIME_CYCLES = 104;
+    AXIS_VOICE_1_ELECTRODE_1_POWER = 105;
+    AXIS_VOICE_1_ELECTRODE_2_POWER = 106;
+    AXIS_VOICE_1_ELECTRODE_3_POWER = 107;
+    AXIS_VOICE_1_ELECTRODE_4_POWER = 108;
+
+    // Multi-Oscillator Voice 2 parameters (Mid-Band / DGN & RA1 Flutter Voice)
+    AXIS_VOICE_2_AMPLITUDE_AMPS = 110;
+    AXIS_VOICE_2_CARRIER_FREQUENCY_HZ = 111;
+    AXIS_VOICE_2_PULSE_FREQUENCY_HZ = 112;
+    AXIS_VOICE_2_PULSE_WIDTH_IN_CYCLES = 113;
+    AXIS_VOICE_2_PULSE_RISE_TIME_CYCLES = 114;
+    AXIS_VOICE_2_ELECTRODE_1_POWER = 115;
+    AXIS_VOICE_2_ELECTRODE_2_POWER = 116;
+    AXIS_VOICE_2_ELECTRODE_3_POWER = 117;
+    AXIS_VOICE_2_ELECTRODE_4_POWER = 118;
+
+    // Multi-Oscillator Voice 3 parameters (High-Acuity Krause / PSTH Burst Voice)
+    AXIS_VOICE_3_AMPLITUDE_AMPS = 120;
+    AXIS_VOICE_3_CARRIER_FREQUENCY_HZ = 121;
+    AXIS_VOICE_3_PULSE_FREQUENCY_HZ = 122;
+    AXIS_VOICE_3_PULSE_WIDTH_IN_CYCLES = 123;
+    AXIS_VOICE_3_PULSE_RISE_TIME_CYCLES = 124;
+    AXIS_VOICE_3_ELECTRODE_1_POWER = 125;
+    AXIS_VOICE_3_ELECTRODE_2_POWER = 126;
+    AXIS_VOICE_3_ELECTRODE_3_POWER = 127;
+    AXIS_VOICE_3_ELECTRODE_4_POWER = 128;
+
+    // Optional charge-balanced 2nd-harmonic phase-locked steering ratio (-0.35..+0.35)
+    AXIS_VOICE_STEER_2ND_HARMONIC_RATIO = 130;
+}
+
+enum BoardIdentifier {
+    BOARD_UNKNOWN = 0;
+    BOARD_B_G431B_ESC1 = 1;     // AKA 'V1' or 'V2'
+    BOARD_FOCSTIM_V4 = 2;       // also V3
+}
+
+enum OutputMode {
+    OUTPUT_UNKNOWN = 0;
+    // OUTPUT_OFF = 1;
+    OUTPUT_THREEPHASE = 2;
+    OUTPUT_FOURPHASE = 3;   // alpha, beta, gamma. DEPRECATED
+    OUTPUT_FOURPHASE_INDIVIDUAL_ELECTRODES = 4;  // e1/e2/e3/e4
+    OUTPUT_MULTI_OSC_INTERLEAVED = 5;            // Phase 1: Interleaved voice pulse trains
+    OUTPUT_MULTI_OSC_SUMMED = 6;                 // Phase 2: Summed multi-carrier bounded pulses with per-voice burst rates and envelopes
+}
+
+// TODO: implement
+enum StreamingMode {
+    STREAMING_UNKNOWN = 0;
+    STREAMING_MOVETO = 1;
+    STREAMING_BUFFERED = 2;
+}
+
+enum Errors {
+    ERROR_UNKNOWN = 0;
+    ERROR_OUTPUT_NOT_SUPPORTED = 1;
+    ERROR_UNKNOWN_REQUEST = 2;
+    ERROR_POWER_NOT_PRESENT = 3;
+    ERROR_ALREADY_PLAYING = 4;
+    ERROR_INVALID_AXIS_VALUE = 5;
+}
+
+enum ButtonState {
+    BUTTON_UNKNOWN = 0;
+    BUTTON_DOWN = 1;
+    BUTTON_UP = 2;
+}
