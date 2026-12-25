@@ -5,7 +5,7 @@ This directory contains a modified firmware build derived from upstream open-sou
 ## Upstream Project
 
 - **FOC-Stim** by `diglet48` — <https://github.com/diglet48/FOC-Stim>
-  - Original hardware designs, STM32G4 firmware architecture, schematics, documentation, and board definitions originate from the upstream `diglet48/FOC-Stim` repository.
+  - Original hardware designs, STM32G4 firmware architecture, schematics, 3D enclosure files, documentation, and board definitions originate from the upstream `diglet48/FOC-Stim` repository (upstream `docs/`, `3d files/`, `schematics/`, and `README.md` are omitted here to keep only the modified firmware build files — obtain them from the upstream repository).
   - Note: Nanopb and legacy ESC1 targets are excluded from the active V4 multi-oscillator build configuration; refer to `platformio.ini` for the active build filter.
 
 ## Bundled Libraries (`lib/`)
