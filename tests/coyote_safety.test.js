@@ -479,7 +479,7 @@ console.log('=== Running DG-Lab Coyote 3.0 Safety Gatekeeper & Krause/LTMR Synth
 
     const appJsCode = fsMod.readFileSync("./app.js", "utf8");
     assert.ok(appJsCode.includes("import { coyote_controller } from './src/modules/coyote_controller.js'"), "app.js must import coyote_controller");
-    assert.ok(appJsCode.includes("usage_statistics,\n            coyote_controller"), "app.js components block must register coyote_controller");
+    assert.match(appJsCode, /usage_statistics,\s*coyote_controller/, "app.js components block must register coyote_controller");
     assert.ok(appJsCode.includes("app.component('coyote_controller', coyote_controller)"), "app.js must register coyote_controller component");
 
     for (const modPath of [
@@ -1008,7 +1008,7 @@ console.log('=== Running DG-Lab Coyote 3.0 Safety Gatekeeper & Krause/LTMR Synth
 
     // 10. Regression verification: allCoyotePresets computed property on layout_editor & layout_player, and strict BLE transport preservation (no auto-switch to Virtual Sandbox)
     assert.ok(editorSrc.includes("allCoyotePresets()"), "layout_editor.js must define allCoyotePresets() in computed so LayoutEditor and LayoutPlayer never warn during render");
-    assert.ok(!ctrlSrc.includes("this.coyote_transport_mode = 'virtual';\n                this.coyote_engine.deviceManager.connectVirtualSandbox();"), "coyote_controller.js mounted() must never force coyote_transport_mode to virtual on mount");
+    assert.doesNotMatch(ctrlSrc, /this\.coyote_transport_mode\s*=\s*'virtual';\s*this\.coyote_engine\.deviceManager\.connectVirtualSandbox\(\);/, "coyote_controller.js mounted() must never force coyote_transport_mode to virtual on mount");
     assert.ok(ctrlSrc.includes("coyote_on_transport_mode_change") && editorSrc.includes("coyote_on_transport_mode_change"), "Both coyote_controller.js and layout_editor.js must handle transport dropdown changes cleanly without overwriting coyote_transport_mode");
 
     dualEng.stop();
