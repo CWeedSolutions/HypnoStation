@@ -48,6 +48,36 @@ export const ThemeSettingsModal = {
         themes: { type: Array, default: () => HYPNOSTATION_THEMES }
     },
     emits: ['select-theme', 'close'],
+    data() {
+        return {
+            mediaRoot: null,
+            mediaRootBusy: false,
+            mediaRootMessage: ''
+        };
+    },
+    methods: {
+        async loadMediaRoot() {
+            const api = (typeof window !== 'undefined') ? window.electronAPI : null;
+            if (!api || typeof api.getMediaRoot !== 'function') return;
+            try { this.mediaRoot = await api.getMediaRoot(); } catch (_) { this.mediaRoot = null; }
+        },
+        async runMediaRootAction(method) {
+            const api = (typeof window !== 'undefined') ? window.electronAPI : null;
+            if (!api || typeof api[method] !== 'function' || this.mediaRootBusy) return;
+            this.mediaRootBusy = true;
+            this.mediaRootMessage = '';
+            try {
+                const res = await api[method]();
+                if (res && res.relaunching) this.mediaRootMessage = 'Restarting…';
+                else if (res && res.unchanged && method === 'chooseMediaRoot') this.mediaRootMessage = 'That is already the media folder.';
+                else if (res && res.error) this.mediaRootMessage = res.error;
+            } catch (err) {
+                this.mediaRootMessage = (err && err.message) || String(err);
+            } finally {
+                this.mediaRootBusy = false;
+            }
+        }
+    },
     computed: {
         activeThemeName() {
             const match = (this.themes || HYPNOSTATION_THEMES).find(t => t.key === this.currentTheme);
@@ -58,6 +88,8 @@ export const ThemeSettingsModal = {
         visible(isOpen) {
             if (isOpen) {
                 this._prevFocusEl = (typeof document !== 'undefined') ? document.activeElement : null;
+                this.mediaRootMessage = '';
+                this.loadMediaRoot();
             } else if (this._prevFocusEl && typeof this._prevFocusEl.focus === 'function') {
                 const target = this._prevFocusEl;
                 this._prevFocusEl = null;
@@ -100,6 +132,21 @@ export const ThemeSettingsModal = {
                     </div>
 
                     <div class="settings-modal-body">
+                        <div class="settings-section media-root-section" v-if="mediaRoot" style="margin-bottom: 24px;">
+                            <div class="settings-section-header">
+                                <h4>Media Library Folder</h4>
+                                <span class="settings-section-subtitle">Videos go in <code>files\\clips</code> inside this folder, audio in <code>files\\soundbites</code>, images in <code>files\\pictures</code>. You can also drag files from Explorer onto the window to copy them in.</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <code style="flex:1 1 260px; min-width:0; overflow-wrap:anywhere; padding:7px 10px; border-radius:8px; background:var(--bg-tertiary, rgba(255,255,255,0.06)); color:var(--text-primary); font-size:0.8rem;">{{ mediaRoot.path }}</code>
+                                <button type="button" class="settings-done-btn" :disabled="mediaRootBusy || mediaRoot.envOverride" @click="runMediaRootAction('chooseMediaRoot')" title="Pick a different media folder (restarts HypnoStation)">Change…</button>
+                                <button type="button" class="settings-done-btn" :disabled="mediaRootBusy" @click="runMediaRootAction('openMediaRoot')" title="Open the clips folder in Explorer">Open</button>
+                                <button v-if="mediaRoot.chosen && !mediaRoot.envOverride" type="button" class="settings-done-btn" :disabled="mediaRootBusy" @click="runMediaRootAction('resetMediaRoot')" title="Go back to the default media folder (restarts HypnoStation)">Use default</button>
+                            </div>
+                            <div v-if="mediaRoot.envOverride" class="settings-section-subtitle" style="margin-top:8px;">Set by the HYPNOSTATION_MEDIA_ROOT environment variable, so it can't be changed here.</div>
+                            <div v-if="mediaRootMessage" class="settings-section-subtitle" style="margin-top:8px; color: var(--accent-primary);">{{ mediaRootMessage }}</div>
+                        </div>
+
                         <div class="settings-section">
                             <div class="settings-section-header">
                                 <h4>Interface Color Themes</h4>

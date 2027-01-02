@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /**
  * preload.cjs
@@ -41,6 +41,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     listFolders: (baseDir, directOnly = true) => ipcRenderer.invoke('media:listFolders', baseDir, directOnly),
     deleteItem: (filePath) => ipcRenderer.invoke('media:deleteItem', filePath),
     scanMedia: () => ipcRenderer.invoke('media:scan'),
+
+    // Drag & drop import from Explorer / Finder (File.path was removed in Electron 32+)
+    getPathForFile: (file) => {
+        try { return webUtils.getPathForFile(file) || ''; } catch (_) { return ''; }
+    },
+    importFiles: (paths) => ipcRenderer.invoke('media:importFiles', paths),
+    onImportProgress: (callback) => {
+        const handler = (event, data) => callback(data);
+        ipcRenderer.on('media:importProgress', handler);
+        return () => ipcRenderer.removeListener('media:importProgress', handler);
+    },
+
+    // Media library folder
+    getMediaRoot: () => ipcRenderer.invoke('app:getMediaRoot'),
+    chooseMediaRoot: () => ipcRenderer.invoke('app:chooseMediaRoot'),
+    resetMediaRoot: () => ipcRenderer.invoke('app:resetMediaRoot'),
+    openMediaRoot: () => ipcRenderer.invoke('app:openMediaRoot'),
 
     // Video Player Processing (Soundbite, Frame Image & Video Clip Cutting/Recombination)
     extractSoundbite: (payload) => ipcRenderer.invoke('media:extractSoundbite', payload),

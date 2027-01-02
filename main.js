@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol, session, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session, powerSaveBlocker, shell, dialog } from 'electron';
 import { spawn, execFile } from 'child_process';
 
 // Register privileged schemes for media streaming (206 partial content support) and scoped module Worker loading
@@ -140,10 +140,48 @@ function isDirectoryWritable(dirPath) {
     }
 }
 
+// Media folder picked in Settings. Kept in userData (not the SQLite settings table),
+// because the database itself lives inside the media folder.
+function getMediaRootChoiceFile() {
+    try {
+        if (typeof app !== 'undefined' && app && typeof app.getPath === 'function') {
+            return path.join(app.getPath('userData'), 'media-root.json');
+        }
+    } catch (_) {}
+    return null;
+}
+
+function readChosenMediaRoot() {
+    const choiceFile = getMediaRootChoiceFile();
+    if (!choiceFile) return null;
+    try {
+        if (!fs.existsSync(choiceFile)) return null;
+        const data = JSON.parse(fs.readFileSync(choiceFile, 'utf8'));
+        return (data && typeof data.mediaRoot === 'string' && data.mediaRoot.trim()) ? data.mediaRoot : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function writeChosenMediaRoot(dirPath) {
+    const choiceFile = getMediaRootChoiceFile();
+    if (!choiceFile) throw new Error('userData directory is not available.');
+    if (dirPath) {
+        fs.mkdirSync(path.dirname(choiceFile), { recursive: true });
+        fs.writeFileSync(choiceFile, JSON.stringify({ mediaRoot: dirPath }, null, 2));
+    } else if (fs.existsSync(choiceFile)) {
+        fs.unlinkSync(choiceFile);
+    }
+}
+
 // Determine project root directory (never returns a read-only .asar archive path)
 function getAppRoot() {
     if (process.env.HYPNOSTATION_MEDIA_ROOT && isDirectoryWritable(process.env.HYPNOSTATION_MEDIA_ROOT)) {
         return process.env.HYPNOSTATION_MEDIA_ROOT;
+    }
+    const chosenRoot = readChosenMediaRoot();
+    if (chosenRoot && fs.existsSync(chosenRoot) && isDirectoryWritable(chosenRoot)) {
+        return chosenRoot;
     }
     const isPackaged = Boolean(typeof app !== 'undefined' && app.isPackaged);
     const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR || process.env.HYPNOSTATION_PORTABLE);
@@ -464,14 +502,110 @@ function runFfmpeg(args) {
     });
 }
 
+const MEDIA_CLIP_EXTS = new Set(['.webm', '.mp4', '.mkv', '.mov', '.avi']);
+const MEDIA_AUDIO_EXTS = new Set(['.mp3', '.m4a', '.wav', '.ogg']);
+const MEDIA_PICTURE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
+
+function classifyMediaExt(filePath) {
+    const ext = path.extname(String(filePath || '')).toLowerCase();
+    if (MEDIA_CLIP_EXTS.has(ext)) return 'clip';
+    if (MEDIA_AUDIO_EXTS.has(ext)) return 'soundbite';
+    if (MEDIA_PICTURE_EXTS.has(ext)) return 'picture';
+    return null;
+}
+
+const MEDIA_TYPE_DIRS = { clip: 'files/clips', soundbite: 'files/soundbites', picture: 'files/pictures' };
+
+function nextFreeFilePath(dirPath, fileName) {
+    const ext = path.extname(fileName);
+    const stem = path.basename(fileName, ext);
+    let candidate = path.join(dirPath, fileName);
+    let n = 2;
+    while (fs.existsSync(candidate)) {
+        candidate = path.join(dirPath, `${stem} (${n})${ext}`);
+        n++;
+    }
+    return candidate;
+}
+
+// Copies files/folders dropped from the OS file manager into files/clips, files/soundbites or
+// files/pictures by extension. A dropped folder keeps its name and inner structure as a subfolder.
+// Never overwrites: name clashes get " (2)", " (3)"... Returns what was copied and what was skipped.
+export async function importExternalMediaFiles(sourcePaths, appRoot, { onProgress } = {}) {
+    const filesRoot = path.join(appRoot, 'files');
+    const jobs = [];
+    const skipped = [];
+
+    const walkDir = async (dirFull, relParts) => {
+        let entries = [];
+        try {
+            entries = await fs.promises.readdir(dirFull, { withFileTypes: true });
+        } catch (err) {
+            skipped.push({ path: dirFull, reason: 'Could not read folder' });
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dirFull, entry.name);
+            if (entry.isDirectory()) {
+                await walkDir(full, [...relParts, entry.name]);
+            } else if (entry.isFile()) {
+                const type = classifyMediaExt(entry.name);
+                if (type) jobs.push({ src: full, type, relParts });
+                else skipped.push({ path: full, reason: 'Unsupported file type' });
+            }
+        }
+    };
+
+    for (const raw of (Array.isArray(sourcePaths) ? sourcePaths : [])) {
+        if (!raw || typeof raw !== 'string') continue;
+        const src = path.resolve(raw);
+        if (isPathInsideDir(filesRoot, src)) {
+            skipped.push({ path: src, reason: 'Already in the library' });
+            continue;
+        }
+        let stat;
+        try {
+            stat = await fs.promises.stat(src);
+        } catch (_) {
+            skipped.push({ path: src, reason: 'Not found' });
+            continue;
+        }
+        if (stat.isDirectory()) {
+            await walkDir(src, [path.basename(src) || 'Imported']);
+        } else if (stat.isFile()) {
+            const type = classifyMediaExt(src);
+            if (type) jobs.push({ src, type, relParts: [] });
+            else skipped.push({ path: src, reason: 'Unsupported file type' });
+        }
+    }
+
+    const imported = [];
+    for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        const destDir = path.join(appRoot, MEDIA_TYPE_DIRS[job.type], ...job.relParts);
+        try {
+            if (typeof onProgress === 'function') {
+                onProgress({ index: i, total: jobs.length, name: path.basename(job.src) });
+            }
+            await fs.promises.mkdir(destDir, { recursive: true });
+            const dest = nextFreeFilePath(destDir, path.basename(job.src));
+            await fs.promises.copyFile(job.src, dest, fs.constants.COPYFILE_EXCL);
+            imported.push({ type: job.type, relPath: path.relative(appRoot, dest).replace(/\\/g, '/') });
+        } catch (err) {
+            skipped.push({ path: job.src, reason: (err && err.message) || 'Copy failed' });
+        }
+    }
+    return { imported, skipped };
+}
+
 // Asynchronously scans all media folders on disk and synchronizes SQLite database
 async function syncAllMediaAsync() {
     if (!mediaRepo) return null;
     console.log('HypnoStation: Synchronizing media directories with SQLite (async)...');
 
-    const clipExts = new Set(['.webm', '.mp4', '.mkv', '.mov', '.avi']);
-    const audioExts = new Set(['.mp3', '.m4a', '.wav', '.ogg']);
-    const picExts = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
+    const clipExts = MEDIA_CLIP_EXTS;
+    const audioExts = MEDIA_AUDIO_EXTS;
+    const picExts = MEDIA_PICTURE_EXTS;
 
     const scanFilesAsync = async (relDir, extSet) => {
         const fullDir = path.join(APP_ROOT, relDir);
@@ -1476,7 +1610,7 @@ function registerIpcHandlers() {
         return { success: true, isDirectory: isDir, deleted, deletedPath: rel };
     });
 
-    ipcMain.handle('media:scan', async () => {
+    const rescanLibraryAndThumbs = async () => {
         await syncAllMediaAsync();
         if (thumbService) {
             const existingDurations = mediaRepo ? mediaRepo.getAllDurations() : {};
@@ -1485,7 +1619,103 @@ function registerIpcHandlers() {
                 onDurationProbed: (relPath, dur) => { if (mediaRepo) mediaRepo.setDuration(relPath, dur); }
             });
         }
+    };
+
+    ipcMain.handle('media:scan', async () => {
+        await rescanLibraryAndThumbs();
         return true;
+    });
+
+    // Files/folders dropped onto the window from Explorer / Finder
+    ipcMain.handle('media:importFiles', async (event, sourcePaths) => {
+        try {
+            const sender = event && event.sender;
+            const result = await importExternalMediaFiles(sourcePaths, APP_ROOT, {
+                onProgress: (info) => {
+                    try {
+                        if (sender && !sender.isDestroyed()) sender.send('media:importProgress', info);
+                    } catch (_) {}
+                }
+            });
+            if (result.imported.length > 0) {
+                await rescanLibraryAndThumbs();
+            }
+            return { success: true, ...result };
+        } catch (err) {
+            return { success: false, error: (err && err.message) || String(err), imported: [], skipped: [] };
+        }
+    });
+
+    // Media library folder (Settings → Media Library Folder)
+    ipcMain.handle('app:getMediaRoot', () => ({
+        path: APP_ROOT,
+        chosen: readChosenMediaRoot(),
+        envOverride: Boolean(process.env.HYPNOSTATION_MEDIA_ROOT),
+        clipsDir: path.join(APP_ROOT, 'files', 'clips')
+    }));
+
+    ipcMain.handle('app:openMediaRoot', async () => {
+        const clipsDir = path.join(APP_ROOT, 'files', 'clips');
+        const target = fs.existsSync(clipsDir) ? clipsDir : APP_ROOT;
+        const err = await shell.openPath(target);
+        return { success: !err, error: err || null };
+    });
+
+    const confirmAndRelaunch = async (message, detail) => {
+        const parent = (mainWindow && !mainWindow.isDestroyed()) ? mainWindow : undefined;
+        const { response } = await dialog.showMessageBox(parent, {
+            type: 'question',
+            buttons: ['Restart now', 'Cancel'],
+            defaultId: 0,
+            cancelId: 1,
+            title: 'Change media folder',
+            message,
+            detail
+        });
+        return response === 0;
+    };
+
+    ipcMain.handle('app:chooseMediaRoot', async () => {
+        const parent = (mainWindow && !mainWindow.isDestroyed()) ? mainWindow : undefined;
+        const picked = await dialog.showOpenDialog(parent, {
+            title: 'Choose HypnoStation media folder',
+            defaultPath: APP_ROOT,
+            buttonLabel: 'Use this folder',
+            properties: ['openDirectory', 'createDirectory']
+        });
+        if (picked.canceled || !picked.filePaths || !picked.filePaths[0]) {
+            return { success: false, canceled: true };
+        }
+        const chosen = path.resolve(picked.filePaths[0]);
+        if (path.resolve(APP_ROOT).toLowerCase() === chosen.toLowerCase()) {
+            return { success: true, unchanged: true, path: chosen };
+        }
+        if (String(chosen).toLowerCase().includes('.asar') || !isDirectoryWritable(chosen)) {
+            return { success: false, error: `HypnoStation can't write to ${chosen}.` };
+        }
+        const ok = await confirmAndRelaunch(
+            `Restart HypnoStation using ${chosen}?`,
+            `Videos go in ${path.join(chosen, 'files', 'clips')}, audio in files\\soundbites and images in files\\pictures (created if missing).\n\n` +
+            `This folder gets its own library database, so tags, playlists and view counts from the current folder stay with the current folder.`
+        );
+        if (!ok) return { success: false, canceled: true };
+        writeChosenMediaRoot(chosen);
+        app.relaunch();
+        app.quit();
+        return { success: true, path: chosen, relaunching: true };
+    });
+
+    ipcMain.handle('app:resetMediaRoot', async () => {
+        if (!readChosenMediaRoot()) return { success: true, unchanged: true };
+        const ok = await confirmAndRelaunch(
+            'Restart HypnoStation using its default media folder?',
+            'The folder you picked is left as it is on disk; HypnoStation just stops using it.'
+        );
+        if (!ok) return { success: false, canceled: true };
+        writeChosenMediaRoot(null);
+        app.relaunch();
+        app.quit();
+        return { success: true, relaunching: true };
     });
 
     // ==================== VIDEO PLAYER MEDIA EXTRACTION (SOUNDBITES & IMAGES) ====================
