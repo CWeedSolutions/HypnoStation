@@ -31,6 +31,7 @@ import { downloader } from './src/modules/downloader.js';
 import { usage_statistics } from './src/modules/usage_statistics.js';
 import { coyote_controller } from './src/modules/coyote_controller.js';
 import { registerSharedComponents } from './src/components/index.js';
+import { installExternalDropImport } from './src/services/ExternalDropImport.js';
 
 // 1. Initialize Event Bridge, Data Service, and Dedicated Window Manager on window
 if (typeof window !== 'undefined') {
@@ -199,12 +200,15 @@ export async function bootstrap() {
                     }
                 };
                 window.addEventListener('keydown', this._rootKeydownHandler);
+                // Drag files/folders in from Explorer (child windows only block navigation, no import)
+                this._removeExternalDrop = installExternalDropImport({ enabled: !isChildWindow });
             }
         },
         beforeUnmount() {
             if (typeof window !== 'undefined' && this._rootKeydownHandler) {
                 window.removeEventListener('keydown', this._rootKeydownHandler);
             }
+            if (this._removeExternalDrop) this._removeExternalDrop();
         },
         methods: {
             open(view) {
